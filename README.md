@@ -1,4 +1,4 @@
-# 燃气智能抄表系统
+<img width="1093" height="1011" alt="image" src="https://github.com/user-attachments/assets/0afdc0d6-2110-4257-a9fe-7618478f21dc" /># 燃气智能抄表系统
 
 > 基于 AI 深度学习的燃气表智能抄表解决方案，通过自动化技术提升抄表效率，降低人工成本，实现燃气抄表的数字化和智能化。
 
@@ -37,7 +37,7 @@
 1. **克隆仓库**
 
 ```bash
-git clone https://github.com/yourusername/GasSnap.git
+git clone https://github.com/liu222222222222/GasSnap.git
 cd GasSnap
 ```
 
@@ -245,7 +245,7 @@ SHARED_ORGS = {
 ## 🐛 常见问题
 
 ### Q: 模型文件在哪里？
-A: 模型文件 `yolov8m_best.pt` 已经包含在项目中，位于项目根目录。
+A: 模型文件 `yolov8m_best.pt` 可以发邮件咨询，github尺寸太大，传不上来。
 
 ### Q: 如何自定义识别阈值？
 A: 在 `config.local.py` 中修改 `CONF_THRESHOLD` 和 `IOU_THRESHOLD` 参数。
@@ -269,8 +269,10 @@ A: 删除 `data/` 目录下的数据库文件，重新运行 `init_data.py` 初�
 
 ## 📮 联系方式
 
-- 项目地址：https://github.com/yourusername/GasSnap
-- 问题反馈：https://github.com/yourusername/GasSnap/issues
+- 项目地址：https://github.com/liu222222222222/GasSnap/
+- 问题反馈：https://github.com/liu222222222222/GasSnap/issues
+- 邮箱：17251086@qq.com
+  
 
 ## 🙏 致谢
 
