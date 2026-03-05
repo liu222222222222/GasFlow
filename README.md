@@ -274,7 +274,10 @@ A: 删除 `data/` 目录下的数据库文件，重新运行 `init_data.py` 初�
 - 邮箱：17251086@qq.com
 - Wehcat：
 <img width="400" height="400" alt="image" src="https://github.com/user-attachments/assets/0afdc0d6-2110-4257-a9fe-7618478f21dc" />
-  
+
+- 也可以请我喝杯咖啡 &#9749;
+<img width="400" height="400" alt="image" src="https://github.com/user-attachments/assets/d0fec072-9d03-4c98-8a49-64f80d703a37" />
+
 
 ## 🙏 致谢
 
