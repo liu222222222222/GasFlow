@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>管理员后台</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="/css/base.css">
+  <style>
+    .form-row {
+      display: flex;
+      gap: 8px;
+      margin: 8px 0;
+    }
+    .form-row input, .form-row select {
+      flex: 1;
+    }
+    .role-selection {
+      display: flex;
+      gap: 8px;
+      margin: 8px 0;
+    }
+    .role-btn {
+      flex: 1;
+      padding: 12px;
+      border: 2px solid #007aff;
+      background: #fff;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+      transition: all 0.3s;
+    }
+    .role-btn.active {
+      background: #007aff;
+      color: #fff;
+    }
+    .role-btn:hover {
+      background: #f0f0f0;
+    }
+    .role-btn.active:hover {
+      background: #0056b3;
+    }
+    .person-card {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px;
+      margin: 6px 0;
+      background: #fff;
+      border-radius: 8px;
+    }
+    .person-info {
+      flex: 1;
+    }
+    .person-info small {
+      color: #999;
+      font-size: 12px;
+    }
+    .person-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .delete-btn {
+      background: var(--danger);
+      padding: 5px 10px;
+      border: none;
+      border-radius: 4px;
+      color: #fff;
+      cursor: pointer;
+    }
+    .role-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      margin-left: 8px;
+    }
+    .role-master {
+      background: #ff6b6b;
+      color: #fff;
+    }
+    .role-admin {
+      background: #ffa502;
+      color: #fff;
+    }
+    .role-operator {
+      background: #2ed573;
+      color: #fff;
+    }
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <h2 id="pageTitle">管理员后台</h2>
+
+  <!-- 新增人员表单 -->
+  <section>
+    <h3>新增人员</h3>
+    
+    <div class="form-row">
+      <input id="code" placeholder="手机号">
+      <input id="name" placeholder="姓名">
+    </div>
+    
+    <div class="form-row">
+      <input id="pwd" placeholder="密码">
+      <select id="orgid">
+        <option value="">选择所属公司</option>
+      </select>
+    </div>
+    
+    <!-- 只有 master 可以选择角色 -->
+    <div class="role-selection" id="roleSelection">
+      <button id="btnOperator" onclick="setRole('operator')" class="role-btn active">创建操作员</button>
+      <button id="btnAdmin" onclick="setRole('admin')" class="role-btn">创建分公司管理员</button>
+    </div>
+    
+    <button onclick="addPerson()" style="margin-top:10px;">确认创建</button>
+
+    <details style="margin-top:15px;">
+      <summary style="cursor:pointer;outline:none;">人员列表（点击展开/折叠）</summary>
+      <ul id="personList" style="list-style:none;padding:0;margin:10px 0;"></ul>
+    </details>
+  </section>
+
+  <!-- 统计信息 -->
+  <section style="margin-top:20px;">
+    <h3>人员列表</h3>
+    <button onclick="downloadCSV()" style="background:#28a745;margin-top:8px">下载人员CSV</button>
+  </section>
+
+  <!-- 管理入口 -->
+  <section style="margin-top:20px;">
+    <button onclick="location.href='/admin_today.html'" style="background:#007aff">今日总览</button>
+    <button onclick="location.href='/admin_all.html'" style="background:#007aff;margin-top:8px">全部记录</button>
+    <button onclick="downloadAll()" style="background:#28a745;margin-top:8px">下载 CSV</button>
+  </section>
+
+  <script src="/js/nav.js"></script>
+  <script>
+    buildNav('admin');
+    const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}');
+    let currentRole = 'operator'; // 默认创建操作员
+
+    // orgid到公司简称的映射（示例数据，请根据实际情况修改）
+    const orgNameMap = {
+      '1001': '集团',
+      '100101': '一分公司',
+      '100102': '二分公司',
+      '100201': '服务公司'
+    };
+
+    // 页面加载
+    window.onload = async () => {
+      // 根据角色调整页面
+      adjustPageByRole();
+      
+      await loadOrgs();
+      await loadPersons();
+      // 注意：移除这里的generateAutoCode()调用，因为loadOrgs()会自动触发
+      // generateAutoCode(); // 在loadOrgs()完成后会自动生成
+    };
+
+    // 根据角色调整页面显示
+    function adjustPageByRole() {
+      const role = userInfo.admin_role;
+      
+      if (role === 'master') {
+        document.getElementById('pageTitle').textContent = '总管理员后台';
+        // master 可以创建所有角色
+        document.getElementById('roleSelection').classList.remove('hidden');
+      } else if (role === 'admin') {
+        document.getElementById('pageTitle').textContent = '分公司管理员后台';
+        // admin 只能创建操作员
+        document.getElementById('roleSelection').classList.add('hidden');
+        currentRole = 'operator';
+      } else {
+        // operator 不应该看到这个页面
+        alert('您没有管理权限');
+        location.href = '/index.html';
+      }
+    }
+
+    // 加载所有组织机构列表
+    async function loadOrgs() {
+      const res = await fetch('/api/orgs/list?orgid=' + userInfo.orgid + '&admin_role=' + userInfo.admin_role);
+      const orgs = await res.json();
+      const select = document.getElementById('orgid');
+      select.innerHTML = '<option value="">选择所属公司</option>' + 
+        orgs.map(org => `<option value="${org.orgid}">${org.short_name}（${org.org_name}）</option>`).join('');
+    }
+
+    // 设置角色（只有 master 可用）
+    function setRole(role) {
+      currentRole = role;
+      document.getElementById('btnOperator').className = role === 'operator' ? 'role-btn active' : 'role-btn';
+      document.getElementById('btnAdmin').className = role === 'admin' ? 'role-btn active' : 'role-btn';
+    }
+
+// 加载人员列表
+    async function loadPersons() {
+      const res = await fetch('/api/app/operators?operator_code=' + userInfo.code + '&admin_role=' + userInfo.admin_role + '&operator_orgid=' + userInfo.orgid);
+      const persons = await res.json();
+      const list = document.getElementById('personList');
+      list.innerHTML = persons.map(p => {
+        let roleLabel = '';
+        let roleClass = '';
+        if (p.admin_role === 'master') {
+          roleLabel = '总管理员';
+          roleClass = 'role-master';
+        } else if (p.admin_role === 'admin') {
+          roleLabel = '分公司管理员';
+          roleClass = 'role-admin';
+        } else {
+          roleLabel = '操作员';
+          roleClass = 'role-operator';
+        }
+        
+        return `
+        <li class="person-card">
+          <div class="person-info">
+            <div><strong>${p.name}</strong> <small>${p.code}</small> <span class="role-badge ${roleClass}">${roleLabel}</span></div>
+            <div><small>${orgNameMap[p.orgid] || p.orgid}</small></div>
+          </div>
+          <div class="person-actions">
+            ${p.admin_role !== userInfo.admin_role && (userInfo.admin_role === 'master' || p.admin_role !== 'admin') ? 
+              `<button onclick="deletePerson(${p.id})" class="delete-btn">删除</button>` : ''}
+          </div>
+        </li>
+      `}).join('');
+    }
+
+    // 新增人员
+    async function addPerson() {
+      const code = document.getElementById('code').value.trim();
+      const name = document.getElementById('name').value.trim();
+      const pwd = document.getElementById('pwd').value.trim();
+      const orgid = document.getElementById('orgid').value;
+      
+      console.log('addPerson called');
+      console.log('code:', code);
+      console.log('name:', name);
+      console.log('pwd:', pwd);
+      console.log('orgid:', orgid);
+      
+      if (!code || !name || !pwd) {
+        console.log('验证失败：有空字段');
+        alert('请填写完整信息');
+        return;
+      }
+      if (!orgid) {
+        console.log('验证失败：未选择公司');
+        alert('请选择所属公司');
+        return;
+      }
+      // 验证手机号格式：11位数字
+      if (!/^\d{11}$/.test(code)) {
+        console.log('验证失败：手机号格式不正确');
+        alert('请输入正确的11位手机号');
+        return;
+      }
+      
+      console.log('验证通过，准备提交');
+      
+      // 如果是 admin，只能创建 operator
+      if (userInfo.admin_role === 'admin') {
+        currentRole = 'operator';
+      }
+      
+      const body = {
+        code: code,
+        name: name,
+        pwd: pwd,
+        orgid: orgid,
+        admin_role: currentRole,
+        creator_code: userInfo.code,
+        creator_orgid: userInfo.orgid,
+        creator_admin_role: userInfo.admin_role
+      };
+      
+      console.log('提交数据:', body);
+      
+      const res = await fetch('/api/app/operators', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(body)
+      });
+      
+      console.log('响应状态:', res.status);
+      
+      if (res.status === 204) {
+        console.log('创建成功');
+        alert('创建成功');
+        // 只清空姓名和密码，保留编号
+        ['name','pwd'].forEach(id => document.getElementById(id).value = '');
+        if (userInfo.admin_role === 'master') {
+          setRole('operator'); // 重置为默认角色
+        }
+        loadPersons();
+        loadStats();
+      } else {
+        const data = await res.json();
+        console.log('创建失败:', data);
+        alert('创建失败: ' + (data.msg || '未知错误'));
+      }
+    }
+
+    // 删除人员
+    async function deletePerson(id) {
+      if (!confirm('确定删除该人员？')) return;
+      
+      const body = {
+        id: id,
+        creator_orgid: userInfo.orgid,
+        creator_admin_role: userInfo.admin_role
+      };
+      
+      const res = await fetch('/api/app/operators', {
+        method: 'DELETE',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(body)
+      });
+      
+      if (res.status === 204) {
+        alert('删除成功');
+        loadPersons();
+        loadStats();
+      } else {
+        const data = await res.json();
+        alert('删除失败: ' + (data.msg || '未知错误'));
+      }
+    }
+
+    // 下载人员CSV
+    async function downloadCSV() {
+      const res = await fetch('/api/app/operators?operator_code=' + userInfo.code + '&admin_role=' + userInfo.admin_role + '&operator_orgid=' + userInfo.orgid);
+      const persons = await res.json();
+      
+      // 创建CSV内容
+      const headers = ['手机号', '姓名', '所属公司', '角色', '状态'];
+      const rows = persons.map(p => [
+        p.code,
+        p.name,
+        orgNameMap[p.orgid] || p.orgid,
+        p.admin_role === 'master' ? '总管理员' : (p.admin_role === 'admin' ? '分公司管理员' : '操作员'),
+        p.status === 1 ? '启用' : '禁用'
+      ]);
+      
+      const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      
+      // 创建下载
+      const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `人员列表_${new Date().toISOString().slice(0,10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // 获取自己可以管理的组织机构
+    async function getMyOrgs() {
+      try {
+        const res = await fetch('/api/orgs/shared?orgid=' + userInfo.orgid);
+        const orgs = await res.json();
+        if (Array.isArray(orgs)) {
+          return orgs.map(o => o.orgid);
+        } else if (Array.isArray(userInfo.shared_orgids)) {
+          return JSON.parse(userInfo.shared_orgids);
+        }
+        return [userInfo.orgid];
+      } catch (e) {
+        return [userInfo.orgid];
+      }
+    }
+
+    // 下载全部数据
+    function downloadAll() {
+      location.href = '/api/app/export_readings?admin_role=' + userInfo.admin_role + '&user_orgid=' + userInfo.orgid;
+    }
+  </script>
+</body>
+</html>

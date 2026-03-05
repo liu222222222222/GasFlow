@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>数据看板</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+</head>
+<body>
+  <h2>燃气数据看板</h2>
+
+  <!-- 公司选择 -->
+  <div style="display:flex;align-items:center;justify-content:center;margin:10px 0;">
+    <label style="margin-right:8px;">当前：</label>
+    <select id="orgSelect" onchange="changeOrg()">
+      <option value="">加载中...</option>
+    </select>
+  </div>
+
+  <!-- 今日和本周 -->
+  <div style="display:flex;gap:8px;">
+    <div class="stat-card">
+      <div class="stat-label">今日完成</div>
+      <div class="stat-value" id="todayCount">0</div>
+      <div class="stat-action" onclick="showDetail('day')">📈 详情</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">本周完成</div>
+      <div class="stat-value" id="weekCount">0</div>
+      <div class="stat-action" onclick="showDetail('week')">📈 详情</div>
+    </div>
+  </div>
+
+<!-- 本月和全部 -->
+  <div style="display:flex;gap:8px;">
+    <div class="stat-card">
+      <div class="stat-label">本月完成</div>
+      <div class="stat-value" id="monthCount">0</div>
+      <div class="stat-action" onclick="showDetail('month')">📈 详情</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">全部完成</div>
+      <div class="stat-value" id="yearCount">0</div>
+      <div class="stat-action" onclick="showDetail('all')">📈 详情</div>
+    </div>
+  </div>
+
+  <!-- 操作员排行榜 -->
+  <div class="ranking-section">
+    <h3>操作员今日完成排行榜 (Top 10)</h3>
+    <div id="rankingList"></div>
+  </div>
+
+  <!-- 刷新按钮 -->
+  <div style="text-align:center;margin-top:20px;">
+    <button onclick="loadDashboard()" style="width:auto;padding:12px 40px;">刷新数据</button>
+  </div>
+
+  <!-- 年度趋势图弹窗 -->
+  <div id="trendModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="trendTitle">年度趋势图</h3>
+        <span class="close" onclick="closeTrendModal()">&times;</span>
+      </div>
+      <div id="trendChart" style="width:100%;height:400px;"></div>
+    </div>
+  </div>
+
+  <script src="/js/nav.js"></script>
+  <script>
+    // 显示导航栏
+    buildNav('dashboard');
+
+    // 用户信息
+    const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}');
+    
+    // orgid到公司简称的映射（示例数据，请根据实际情况修改）
+    const orgNameMap = {
+      '1001': '集团',
+      '100101': '一分公司',
+      '100102': '二分公司',
+      '100201': '服务公司'
+    };
+
+    function getOrgShortName(orgid) {
+      return orgNameMap[orgid] || orgid;
+    }
+
+    // 页面加载
+    window.onload = async () => {
+      if (!userInfo.code) {
+        location.href = 'index.html';
+        return;
+      }
+      // 权限检查：只有管理员可以查看数据看板
+      if (userInfo.admin_role === 'operator') {
+        alert('您没有权限查看数据看板');
+        location.href = 'index.html';
+        return;
+      }
+      await loadOrgs();
+      await loadDashboard();
+    };
+
+    // 加载组织机构列表
+    async function loadOrgs() {
+      const res = await fetch(`/api/orgs/list?orgid=${userInfo.orgid || ''}&admin_role=${userInfo.admin_role || 'operator'}`);
+      const orgs = await res.json();
+      const select = document.getElementById('orgSelect');
+      select.innerHTML = orgs.map(org => 
+        `<option value="${org.orgid}">${getOrgShortName(org.orgid)}</option>`
+      ).join('');
+    }
+
+    // 切换公司
+    function changeOrg() {
+      loadDashboard();
+    }
+
+    // 加载看板数据
+    async function loadDashboard() {
+      const orgid = document.getElementById('orgSelect').value;
+      const res = await fetch(`/api/dashboard/overview?orgid=${orgid}&admin_role=${userInfo.admin_role}`);
+      const data = await res.json();
+      
+      document.getElementById('todayCount').textContent = data.today || 0;
+      document.getElementById('weekCount').textContent = data.week || 0;
+      document.getElementById('monthCount').textContent = data.month || 0;
+      document.getElementById('yearCount').textContent = data.all || 0;
+      
+      // 显示排行榜
+      renderRanking(data.top_operators || []);
+    }
+
+    // 渲染排行榜
+    function renderRanking(operators) {
+      const maxCount = Math.max(...operators.map(o => o.count), 1);
+      const html = operators.map(op => {
+        const percent = (op.count / maxCount * 100).toFixed(0);
+        return `
+          <div class="ranking-item">
+            <div class="ranking-rank">${op.rank}</div>
+            <div class="ranking-name">${op.operator}</div>
+            <div class="ranking-count">${op.count}单</div>
+            <div class="ranking-bar">
+              <div class="ranking-progress" style="width:${percent}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      document.getElementById('rankingList').innerHTML = html || '<p>暂无数据</p>';
+    }
+
+    // 显示趋势图
+    async function showDetail(period) {
+      const periodNames = {
+        'day': '今日趋势',
+        'week': '本周趋势',
+        'month': '本月趋势',
+        'all': '全部趋势'
+      };
+      
+      const orgid = document.getElementById('orgSelect').value;
+      let url;
+      
+      if (period === 'all') {
+        // 全部数据：显示所有年份的趋势
+        url = `/api/dashboard/all_trend?orgid=${orgid}&admin_role=${userInfo.admin_role}`;
+      } else {
+        // 其他：显示指定年份的趋势
+        url = `/api/dashboard/year_trend?orgid=${orgid}&admin_role=${userInfo.admin_role}&year=${new Date().getFullYear()}`;
+      }
+      
+      const res = await fetch(url);
+      const data = await res.json();
+      
+      document.getElementById('trendTitle').textContent = periodNames[period];
+      document.getElementById('trendModal').style.display = 'flex';
+      
+      // 初始化图表
+      const chart = echarts.init(document.getElementById('trendChart'));
+      
+      let xAxisData, seriesData, titleText;
+      
+      if (period === 'all') {
+        // 全部数据：按年份显示
+        xAxisData = data.yearly_data.map(d => `${d.year}年`);
+        seriesData = data.yearly_data.map(d => d.count || 0);
+        titleText = '历年完成趋势';
+      } else {
+        // 年度数据：按月份显示
+        xAxisData = Array.from({length: 12}, (_, i) => `${i+1}月`);
+        seriesData = data.monthly_data.map(d => d.count || 0);
+        titleText = '月度完成趋势';
+      }
+      
+      chart.setOption({
+        title: { text: titleText },
+        tooltip: { trigger: 'axis' },
+        xAxis: { type: 'category', data: xAxisData },
+        yAxis: { type: 'value', name: '完成数量' },
+        series: [{
+          data: seriesData,
+          type: 'line',
+          smooth: true,
+          areaStyle: {
+            color: {
+              type: 'linear',
+              x: 0, y: 0, x2: 0, y2: 1,
+              colorStops: [
+                { offset: 0, color: 'rgba(0, 122, 255, 0.3)' },
+                { offset: 1, color: 'rgba(0, 122, 255, 0.1)' }
+              ]
+            }
+          }
+        }]
+      });
+    }
+
+    // 关闭趋势图弹窗
+    function closeTrendModal() {
+      document.getElementById('trendModal').style.display = 'none';
+    }
+
+    // 导航栏
+    // buildNav不显示看板按钮，因为看板在nav.js中未定义
+  </script>
+</body>
+</html>

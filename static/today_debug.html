@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>今日完成-调试版</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    .debug { background: #f0f0f0; padding: 10px; margin: 10px 0; border: 1px solid #ccc; }
+  </style>
+</head>
+<body>
+  <h2>今日完成-调试版</h2>
+
+  <div class="debug">
+    <h3>调试信息：</h3>
+    <div id="debugInfo"></div>
+  </div>
+
+  <div class="debug">
+    <h3>API请求URL：</h3>
+    <div id="apiUrl"></div>
+  </div>
+
+  <div class="debug">
+    <h3>API返回数据：</h3>
+    <pre id="apiResult"></pre>
+  </div>
+
+  <div class="debug">
+    <h3>过滤后的记录数：</h3>
+    <div id="recordCount"></div>
+  </div>
+
+  <script>
+    const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}');
+    const opName = userInfo.name || localStorage.getItem('opName');
+
+    // 显示调试信息
+    document.getElementById('debugInfo').innerHTML = `
+      <p><strong>userInfo:</strong> ${JSON.stringify(userInfo, null, 2)}</p>
+      <p><strong>opName:</strong> ${opName}</p>
+      <p><strong>admin_role:</strong> ${userInfo.admin_role || '未设置'}</p>
+      <p><strong>orgid:</strong> ${userInfo.orgid || '未设置'}</p>
+    `;
+
+    const url = `/api/app/today?operator=${encodeURIComponent(opName)}&admin_role=operator&user_orgid=${userInfo.orgid || ''}`;
+    document.getElementById('apiUrl').textContent = url;
+
+    fetch(url)
+      .then(res => res.json())
+      .then(rows => {
+        document.getElementById('apiResult').textContent = JSON.stringify(rows, null, 2);
+        document.getElementById('recordCount').textContent = `${rows.length} 条记录`;
+
+        if (rows.length > 0) {
+          const operators = [...new Set(rows.map(r => r.operator))];
+          document.getElementById('recordCount').innerHTML += `<br><br><strong>涉及的operator:</strong> ${operators.join(', ')}`;
+        }
+      })
+      .catch(err => {
+        document.getElementById('apiResult').textContent = '错误: ' + err.message;
+      });
+  </script>
+</body>
+</html>

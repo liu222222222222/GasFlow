@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>登录</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="/css/base.css">
+
+  <!-- 百度统计 -->
+  <script>
+    var _hmt = _hmt || [];
+    (function() {
+      var hm = document.createElement("script");
+      hm.src = "https://hm.baidu.com/hm.js?0d032370d1abe867ef35e0fcdda8a655";
+      var s = document.getElementsByTagName("script")[0];
+      s.parentNode.insertBefore(hm, s);
+    })();
+  </script>
+</head>
+<body>
+  <h2>燃气表抄表登录 V3.0</h2>
+
+  <input id="code" placeholder="编号/姓名">
+  <input id="pwd" type="password" placeholder="密码">
+
+  <!-- 验证码 -->
+  <div style="display:flex;gap:8px;margin-top:8px">
+    <input id="captcha" placeholder="验证码" autocomplete="off">
+    <canvas id="captchaCanvas" width="90" height="40"
+            style="border:1px solid #ccc;border-radius:4px;cursor:pointer"
+            onclick="loadCaptcha()"></canvas>
+  </div>
+
+  <button onclick="login()" style="margin-top:12px">登录</button>
+
+  <div style="margin-top: 20px; text-align: center;">
+    <a href="changelog.html" style="color: #667eea; text-decoration: none; font-size: 0.9em;">
+      📖 查看更新日志和软件简介
+    </a>
+  </div>
+
+  <script>
+  /* ===== 验证码 ===== */
+  let captchaToken = '';
+
+  function drawQuestion(text) {
+    const cvs = document.getElementById('captchaCanvas');
+    const ctx = cvs.getContext('2d');
+    ctx.clearRect(0, 0, cvs.width, cvs.height);
+    ctx.font = 'bold 24px Arial';
+    ctx.fillStyle = '#007aff';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 10, 20);
+  }
+
+  async function loadCaptcha() {
+    try {
+      const res = await fetch('/api/captcha');
+      const d = await res.json();
+      captchaToken = d.token;
+      drawQuestion(d.question);   // 画算式
+    } catch (e) {
+      console.error('加载验证码失败', e);
+    }
+  }
+
+  /* ===== 登录 ===== */
+  async function login() {
+    const code = document.getElementById('code').value.trim();
+    const pwd = document.getElementById('pwd').value.trim();
+    const captcha = document.getElementById('captcha').value.trim();
+    
+    console.log('登录参数:', {code, pwd, captchaToken, captcha});
+    
+    try {
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          code: code,
+          pwd: pwd,
+          token: captchaToken,
+          captcha: captcha
+        })
+      });
+      
+      console.log('响应状态:', res.status, res.statusText);
+      
+      if (!res.ok) {
+        console.error('HTTP错误:', res.status, res.statusText);
+        alert('网络错误: ' + res.status + ' ' + res.statusText);
+        loadCaptcha();
+        return;
+      }
+      
+      const j = await res.json();
+      console.log('登录响应:', j);
+      
+      if (j.status === 'ok') {
+        localStorage.setItem('opCode', j.code);
+        localStorage.setItem('opName', j.name);
+        localStorage.setItem('userInfo', JSON.stringify(j));
+        location.href = 'scan.html';
+      } else {
+        console.error('登录失败:', j.msg);
+        alert('登录失败: ' + (j.msg || '未知错误'));
+        loadCaptcha(); // 刷新验证码
+      }
+    } catch (e) {
+      console.error('登录异常:', e);
+      alert('登录异常: ' + e.message);
+      loadCaptcha();
+    }
+  }
+
+  // 页面加载时加载验证码
+  window.onload = () => {
+    loadCaptcha();
+  };
+
+  /* 回车快捷登录 */
+  document.addEventListener('keyup', e => {
+    if (e.key === 'Enter') login();
+  });
+  </script>
+</body>
+</html>

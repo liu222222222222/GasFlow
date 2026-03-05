@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>调试页面</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+    body { padding: 20px; font-family: Arial, sans-serif; }
+    .section { margin: 20px 0; padding: 15px; border: 1px solid #ccc; border-radius: 8px; }
+    h2 { margin-top: 0; }
+    pre { background: #f5f5f5; padding: 10px; border-radius: 4px; overflow-x: auto; }
+    button { padding: 10px 20px; margin: 5px; cursor: pointer; }
+    .success { color: green; }
+    .error { color: red; }
+  </style>
+</head>
+<body>
+  <h1>调试页面</h1>
+
+  <div class="section">
+    <h2>1. 登录信息</h2>
+    <button onclick="showUserInfo()">显示 userInfo</button>
+    <button onclick="clearUserInfo()">清除 userInfo</button>
+    <pre id="userInfo"></pre>
+  </div>
+
+  <div class="section">
+    <h2>2. 测试 API 接口</h2>
+    <button onclick="testOrgsList()">测试 /api/orgs/list</button>
+    <button onclick="testExportReadings()">测试 /api/app/export_readings</button>
+    <button onclick="testAllToday()">测试 /api/app/alltoday</button>
+    <pre id="apiResult"></pre>
+  </div>
+
+  <div class="section">
+    <h2>3. 测试创建操作员</h2>
+    <button onclick="testCreateOperator()">测试创建操作员</button>
+    <pre id="createResult"></pre>
+  </div>
+
+  <script>
+    const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}');
+
+    function showUserInfo() {
+      const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}');
+      document.getElementById('userInfo').innerHTML = JSON.stringify(userInfo, null, 2);
+    }
+
+    function clearUserInfo() {
+      localStorage.removeItem('userInfo');
+      alert('已清除 userInfo，请重新登录');
+      location.href = 'index.html';
+    }
+
+    async function testOrgsList() {
+      const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}');
+      if (!userInfo.code) {
+        document.getElementById('apiResult').innerHTML = '<span class="error">请先登录</span>';
+        return;
+      }
+
+      const url = `/api/orgs/list?orgid=${userInfo.orgid || ''}&admin_role=${userInfo.admin_role || 'operator'}`;
+      document.getElementById('apiResult').innerHTML = `请求: ${url}\n\n加载中...`;
+
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        document.getElementById('apiResult').innerHTML = `请求: ${url}\n\n响应:\n${JSON.stringify(data, null, 2)}`;
+      } catch (e) {
+        document.getElementById('apiResult').innerHTML = `请求: ${url}\n\n错误: ${e.message}`;
+      }
+    }
+
+    async function testExportReadings() {
+      const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}');
+      if (!userInfo.code) {
+        document.getElementById('apiResult').innerHTML = '<span class="error">请先登录</span>';
+        return;
+      }
+
+      const url = `/api/app/export_readings?admin_role=${userInfo.admin_role}&user_orgid=${userInfo.orgid}`;
+      document.getElementById('apiResult').innerHTML = `请求: ${url}\n\n加载中...`;
+
+      try {
+        const res = await fetch(url);
+        const text = await res.text();
+        const lines = text.trim().split('\n');
+        const count = lines.length - 1; // 减去表头
+        document.getElementById('apiResult').innerHTML = `请求: ${url}\n\n响应:\n总记录数: ${count}\n前 5 行:\n${lines.slice(0, 6).join('\n')}`;
+      } catch (e) {
+        document.getElementById('apiResult').innerHTML = `请求: ${url}\n\n错误: ${e.message}`;
+      }
+    }
+
+    async function testAllToday() {
+      const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}');
+      if (!userInfo.code) {
+        document.getElementById('apiResult').innerHTML = '<span class="error">请先登录</span>';
+        return;
+      }
+
+      const url = `/api/app/alltoday?admin_role=${userInfo.admin_role}&user_orgid=${userInfo.orgid}`;
+      document.getElementById('apiResult').innerHTML = `请求: ${url}\n\n加载中...`;
+
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        document.getElementById('apiResult').innerHTML = `请求: ${url}\n\n响应:\n${JSON.stringify(data, null, 2)}`;
+      } catch (e) {
+        document.getElementById('apiResult').innerHTML = `请求: ${url}\n\n错误: ${e.message}`;
+      }
+    }
+
+    async function testCreateOperator() {
+      const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}');
+      if (!userInfo.code) {
+        document.getElementById('createResult').innerHTML = '<span class="error">请先登录</span>';
+        return;
+      }
+
+      const body = {
+        code: 'TEST' + Date.now(),
+        name: '测试操作员',
+        pwd: '123456',
+        orgid: userInfo.orgid,
+        admin_role: 'operator',
+        creator_code: userInfo.code,
+        creator_orgid: userInfo.orgid,
+        creator_admin_role: userInfo.admin_role
+      };
+
+      document.getElementById('createResult').innerHTML = `请求:\n${JSON.stringify(body, null, 2)}\n\n发送中...`;
+
+      try {
+        const res = await fetch('/api/app/operators', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(body)
+        });
+
+        if (res.status === 204) {
+          document.getElementById('createResult').innerHTML = `<span class="success">创建成功!</span>\n\n操作员信息:\n${JSON.stringify(body, null, 2)}`;
+        } else {
+          const data = await res.json();
+          document.getElementById('createResult').innerHTML = `<span class="error">创建失败!</span>\n\n状态码: ${res.status}\n\n错误信息:\n${JSON.stringify(data, null, 2)}`;
+        }
+      } catch (e) {
+        document.getElementById('createResult').innerHTML = `<span class="error">请求失败!</span>\n\n错误: ${e.message}`;
+      }
+    }
+
+    // 页面加载时显示 userInfo
+    showUserInfo();
+  </script>
+</body>
+</html>

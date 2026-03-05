@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>系统查询（远程API）</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="/css/base.css">
+  <style>
+    .card{background:#fff;padding:12px;border-radius:var(--radius);margin:6px 0;font-size:14px}
+    .btn-row{display:flex;gap:8px;margin:8px 0}
+  </style>
+</head>
+<body>
+  <h2>系统查询（远程API）</h2>
+
+  <!-- 强制登录检查 -->
+  <script>
+    const opName = localStorage.getItem('opName');
+    if (!opName) {
+      alert('请先登录');
+      location.href = 'index.html';
+    }
+  </script>
+
+  <input id="sysKw" placeholder="表号 或 用户编号" inputmode="search">
+  <div class="btn-row">
+    <button onclick="queryRemote()">查询</button>
+  </div>
+
+  <div id="sysResult"></div>
+
+  <script src="/js/map.js"></script>
+  <script src="/js/nav.js"></script>
+  <script>
+    buildNav('sys');   // 底部导航高亮
+
+    /* 远程 API 查询 */
+    async function queryRemote() {
+      const kw = document.getElementById('sysKw').value.trim();
+      if (!kw) { alert('请输入表号或用户编号'); return; }
+
+      const res = await fetch('/api/app/cust?kw=' + encodeURIComponent(kw));
+      const data = await res.json();
+
+      if (data.cust_code) {
+        document.getElementById('sysResult').innerHTML = `
+          <div class="card">
+            <div><strong>客户编号：</strong>${data.cust_code}</div>
+            <div><strong>用户名：</strong>${data.name}</div>
+            <div><strong>表号：</strong>${data.meter_no}</div>
+            <div><strong>地址：</strong>${data.address}</div>
+            <div><strong>表底：</strong>${data.base_reading}</div>
+            <div><strong>上次用气量：</strong>${data.lastusegas || '无'}</div>
+          </div>
+        `;
+      } else {
+        document.getElementById('sysResult').innerHTML = '<p>远程未找到客户</p>';
+      }
+    }
+
+    window.onload = () => { document.getElementById('sysKw').focus(); };
+  </script>
+</body>
+</html>

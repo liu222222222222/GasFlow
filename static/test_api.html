@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>API测试</title>
+</head>
+<body>
+  <h1>API测试页面</h1>
+  
+  <h2>1. 测试验证码接口</h2>
+  <button onclick="testCaptcha()">测试验证码</button>
+  <div id="captchaResult"></div>
+  
+  <h2>2. 测试登录接口</h2>
+  <input id="testCode" placeholder="账号" value="master">
+  <input id="testPwd" placeholder="密码" value="123456">
+  <input id="testCaptcha" placeholder="验证码答案">
+  <button onclick="testLogin()">测试登录</button>
+  <div id="loginResult"></div>
+  
+  <script>
+    let captchaToken = '';
+    
+    async function testCaptcha() {
+      const result = document.getElementById('captchaResult');
+      try {
+        result.innerHTML = '正在请求...';
+        const res = await fetch('/api/captcha');
+        const data = await res.json();
+        captchaToken = data.token;
+        result.innerHTML = `
+          <div>Token: ${data.token}</div>
+          <div>问题: ${data.question}</div>
+          <div>答案: ${data.token ? captchaToken : '未知'}</div>
+        `;
+      } catch (e) {
+        result.innerHTML = `错误: ${e.message}`;
+      }
+    }
+    
+    async function testLogin() {
+      const result = document.getElementById('loginResult');
+      const code = document.getElementById('testCode').value;
+      const pwd = document.getElementById('testPwd').value;
+      const captcha = document.getElementById('testCaptcha').value;
+      
+      try {
+        result.innerHTML = '正在登录...';
+        console.log('发送登录请求:', {code, pwd, captchaToken, captcha});
+        
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            code: code,
+            pwd: pwd,
+            token: captchaToken,
+            captcha: captcha
+          })
+        });
+        
+        console.log('响应状态:', res.status, res.statusText);
+        
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+        }
+        
+        const data = await res.json();
+        console.log('响应数据:', data);
+        
+        result.innerHTML = `
+          <div>状态: ${data.status}</div>
+          <div>账号: ${data.code}</div>
+          <div>姓名: ${data.name}</div>
+          <div>orgid: ${data.orgid}</div>
+          <div>简称: ${data.short_name}</div>
+          <div>角色: ${data.admin_role}</div>
+        `;
+      } catch (e) {
+        console.error('登录错误:', e);
+        result.innerHTML = `错误: ${e.message}`;
+      }
+    }
+  </script>
+</body>
+</html>

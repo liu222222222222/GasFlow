@@ -1,0 +1,188 @@
+/* 数据看板样式 */
+
+/* 统计卡片 */
+.stat-card {
+  flex: 1;
+  background: #fff;
+  padding: 20px;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.stat-label {
+  font-size: 14px;
+  color: #666;
+  margin-bottom: 10px;
+}
+
+.stat-value {
+  font-size: 36px;
+  font-weight: bold;
+  color: #007aff;
+  margin-bottom: 10px;
+}
+
+.stat-action {
+  font-size: 14px;
+  color: #007aff;
+  cursor: pointer;
+  padding: 5px 15px;
+  border-radius: 4px;
+  background: #f0f0f0;
+  transition: all 0.3s;
+}
+
+.stat-action:hover {
+  background: #e0e0e0;
+}
+
+/* 排行榜区域 */
+.ranking-section {
+  background: #fff;
+  padding: 20px;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+  margin-top: 20px;
+}
+
+.ranking-section h3 {
+  margin: 0 0 15px 0;
+  font-size: 18px;
+  color: #333;
+}
+
+.ranking-item {
+  display: flex;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.ranking-item:last-child {
+  border-bottom: none;
+}
+
+.ranking-rank {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #007aff;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  font-size: 16px;
+  margin-right: 15px;
+}
+
+.ranking-item:nth-child(1) .ranking-rank {
+  background: #ff3b30;
+}
+
+.ranking-item:nth-child(2) .ranking-rank {
+  background: #ff9500;
+}
+
+.ranking-item:nth-child(3) .ranking-rank {
+  background: #ffcc00;
+}
+
+.ranking-name {
+  flex: 1;
+  font-size: 14px;
+  color: #333;
+}
+
+.ranking-count {
+  font-size: 14px;
+  color: #666;
+  margin-right: 15px;
+}
+
+.ranking-bar {
+  flex: 1;
+  height: 8px;
+  background: #f0f0f0;
+  border-radius: 4px;
+  overflow: hidden;
+  margin: 0 15px;
+}
+
+.ranking-progress {
+  height: 100%;
+  background: linear-gradient(90deg, #007aff, #00a8ff);
+  border-radius: 4px;
+  transition: width 0.5s;
+}
+
+/* 弹窗 */
+.modal {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0,0,0,0.5);
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+}
+
+.modal-content {
+  background: #fff;
+  border-radius: 8px;
+  width: 90%;
+  max-width: 800px;
+  max-height: 90vh;
+  overflow: auto;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.modal-header h3 {
+  margin: 0;
+  font-size: 18px;
+  color: #333;
+}
+
+.modal-header .close {
+  font-size: 28px;
+  color: #999;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.modal-header .close:hover {
+  color: #333;
+}
+
+/* 响应式 */
+@media (max-width: 768px) {
+  .stat-value {
+    font-size: 28px;
+  }
+  
+  .ranking-name {
+    font-size: 12px;
+  }
+  
+  .ranking-count {
+    font-size: 12px;
+    margin-right: 10px;
+  }
+  
+  .ranking-bar {
+    margin: 0 10px;
+  }
+}

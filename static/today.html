@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>今日完成</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="/css/base.css">
+  <style>
+    .card{display:flex;align-items:center;margin:6px 0}
+    .card img{max-width:120px;border-radius:4px;margin-right:8px;cursor:pointer;object-fit:cover}
+    .btn-group{display:flex;gap:8px;margin-top:8px}
+    .btn-group button{flex:1}
+    #modal{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.8);display:none;align-items:center;justify-content:center;z-index:9999}
+    #modal img{max-width:90%;max-height:90%;border-radius:8px}
+    #modal .close{position:absolute;top:10px;right:10px;color:#fff;font-size:24px;cursor:pointer}
+    
+    /* 更多选项折叠功能 */
+    .more-details{margin-top:8px;padding-top:8px;border-top:1px solid #eee;display:none}
+    .more-details.show{display:block}
+    .more-btn{margin-top:8px;padding:6px 12px;background:#f5f5f5;border:none;border-radius:4px;cursor:pointer;font-size:14px;color:#666}
+    .more-btn:hover{background:#e9e9e9}
+    .detail-item{margin:4px 0;font-size:14px}
+    .detail-item label{font-weight:bold;color:#666;margin-right:8px}
+    .detail-img{max-width:100px;border-radius:4px;margin:4px 0;cursor:pointer}
+    .detail-row{display:flex;align-items:center;margin:4px 0}
+    .detail-row img{margin-right:8px}
+  </style>
+</head>
+<body>
+  <h2>今日完成</h2>
+  <div class="count" id="count">今日完成：0 户</div>
+  <div id="list"></div>
+
+  <!-- 原图弹窗 -->
+  <div id="modal" onclick="closeModal()">
+    <span class="close">&times;</span>
+    <img id="originImg">
+  </div>
+
+  <script src="/js/nav.js"></script>
+  <script>
+    buildNav('today');
+    const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}');
+    const opName = userInfo.name || localStorage.getItem('opName');
+    if (!opName) location.href = 'index.html';
+
+    // orgid到公司简称的映射（示例数据，请根据实际情况修改）
+    const orgNameMap = {
+      '1001': '集团',
+      '100101': '一分公司',
+      '100102': '二分公司',
+      '100201': '服务公司'
+    };
+
+    function getOrgShortName(orgid) {
+      return orgNameMap[orgid] || orgid;
+    }
+
+    async function load() {
+      const timestamp = new Date().getTime();
+      // 今日完成页面：始终只显示当前登录用户自己完成的任务
+      const res = await fetch(`/api/app/today?operator=${encodeURIComponent(opName)}&t=${timestamp}`);
+      const rows = await res.json();
+      console.log('今日完成数据:', rows);
+      document.getElementById('count').innerText = '今日完成：' + rows.length + ' 户';
+      document.getElementById('list').innerHTML = rows.map((r, idx) => `
+        <div class="card">
+          <img src="/uploads/${r.photo}" onerror="this.style.display='none'" onclick="showOrigin('${r.photo}')">
+          <div>
+            <div><strong>客户编号：</strong>${r.cust_code}</div>
+            <div><strong>姓名：</strong>${r.cust_name}</div>
+            <div><strong>表号：</strong>${r.meter_no}</div>
+            <div><strong>地址：</strong>${r.address}</div>
+            <div><strong>所属公司：</strong>${r.orgid ? getOrgShortName(r.orgid) : ''}</div>
+            <div><strong>读数：</strong>${r.reading}</div>
+            <div><strong>时间：</strong>${r.shot_time}</div>
+            <button class="more-btn" onclick="toggleMore(${idx})">▼ 更多选项</button>
+            <div class="more-details" id="more-${idx}">
+              <div class="detail-item"><label>表的品牌：</label>${r.meter_brand || '未填写'}</div>
+              <div class="detail-item"><label>表的型号：</label>${r.meter_style || '未填写'}</div>
+              <div class="detail-item"><label>生产日期：</label>${r.manufacture_date || '未填写'}</div>
+              <div class="detail-item"><label>表向方向：</label>${r.meter_direction || '未填写'}</div>
+              <div class="detail-item"><label>防盗卡1：</label>${r.defendcard_one || '未填写'}</div>
+              ${r.fdk_photo1 ? `<div class="detail-row"><img class="detail-img" src="/uploadFDK/${r.fdk_photo1}" onclick="showOriginFDK('${r.fdk_photo1}')"> <button onclick="showOriginFDK('${r.fdk_photo1}')">查看大图</button></div>` : ''}
+              <div class="detail-item"><label>防盗卡2：</label>${r.defendcard_two || '未填写'}</div>
+              ${r.fdk_photo2 ? `<div class="detail-row"><img class="detail-img" src="/uploadFDK/${r.fdk_photo2}" onclick="showOriginFDK('${r.fdk_photo2}')"> <button onclick="showOriginFDK('${r.fdk_photo2}')">查看大图</button></div>` : ''}
+              <div class="detail-item"><label>质检编号：</label>${r.quality_check_no || '未填写'}</div>
+              ${r.quality_check_photo ? `<div class="detail-row"><img class="detail-img" src="/uploadZJZP/${r.quality_check_photo}" onclick="showOriginZJZP('${r.quality_check_photo}')"> <button onclick="showOriginZJZP('${r.quality_check_photo}')">查看大图</button></div>` : ''}
+            </div>
+            <div class="btn-group">
+              <button onclick="location.href='edit.html?id=${r.id}'">修改</button>
+              <button onclick="location.href='query.html?kw=${r.meter_no}'">详情</button>
+              <button onclick="del(${r.id})" style="background:var(--danger)">删除</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+    function showOrigin(photo) {
+      if (!photo) return;
+      document.getElementById('originImg').src = '/uploads/' + photo;
+      document.getElementById('modal').style.display = 'flex';
+    }
+    function closeModal() {
+      document.getElementById('modal').style.display = 'none';
+    }
+    function toggleMore(idx) {
+      const el = document.getElementById('more-' + idx);
+      const btn = event.target;
+      if (el.classList.contains('show')) {
+        el.classList.remove('show');
+        btn.textContent = '▼ 更多选项';
+      } else {
+        el.classList.add('show');
+        btn.textContent = '▲ 收起选项';
+      }
+    }
+    function showOriginFDK(photo) {
+      if (!photo) return;
+      document.getElementById('originImg').src = '/uploadFDK/' + photo;
+      document.getElementById('modal').style.display = 'flex';
+    }
+    function showOriginZJZP(photo) {
+      if (!photo) return;
+      document.getElementById('originImg').src = '/uploadZJZP/' + photo;
+      document.getElementById('modal').style.display = 'flex';
+    }
+    async function del(id) {
+      if (confirm('确定删除？')) {
+        await fetch('/api/app/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+        load();
+      }
+    }
+    load();
+  </script>
+</body>
+</html>

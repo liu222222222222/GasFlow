@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>信息查询</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="/css/base.css">
+  <style>
+    .card img.thumb{max-width:200px;border-radius:4px;margin-right:8px;cursor:pointer;object-fit:cover}
+    .card{display:flex;align-items:flex-start;margin:6px 0}
+    .card>div{flex:1}
+    #modal{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.8);display:none;align-items:center;justify-content:center;z-index:9999}
+    #modal img{max-width:90%;max-height:90%;border-radius:8px}
+    #modal .close{position:absolute;top:10px;right:10px;color:#fff;font-size:24px;cursor:pointer}
+    
+    /* 更多选项折叠功能 */
+    .more-details{margin-top:8px;padding-top:8px;border-top:1px solid #eee;display:none}
+    .more-details.show{display:block}
+    .more-btn{margin-top:8px;padding:6px 12px;background:#f5f5f5;border:none;border-radius:4px;cursor:pointer;font-size:14px;color:#666}
+    .more-btn:hover{background:#e9e9e9}
+    .detail-item{margin:4px 0;font-size:14px}
+    .detail-item label{font-weight:bold;color:#666;margin-right:8px}
+    .detail-img{max-width:100px;border-radius:4px;margin:4px 0;cursor:pointer}
+    .detail-row{display:flex;align-items:center;margin:4px 0}
+    .detail-row img{margin-right:8px}
+  </style>
+</head>
+<body>
+  <h2>信息查询</h2>
+  <input id="kw" placeholder="客户编号 / 表号 / 姓名" inputmode="search">
+  <button onclick="query()">查询</button>
+  <div id="list"></div>
+
+  <!-- 原图弹窗 -->
+  <div id="modal" onclick="closeModal()">
+    <span class="close">&times;</span>
+    <img id="originImg">
+  </div>
+
+  <script src="/js/map.js"></script>
+  <script src="/js/nav.js"></script>
+  <script>
+    buildNav('query');
+    const opName = localStorage.getItem('opName');
+    if (!opName) location.href = 'index.html';
+
+    // orgid到公司简称的映射（示例数据，请根据实际情况修改）
+    const orgNameMap = {
+      '1001': '集团',
+      '100101': '一分公司',
+      '100102': '二分公司',
+      '100201': '服务公司'
+    };
+
+    function getOrgShortName(orgid) {
+      return orgNameMap[orgid] || orgid;
+    }
+
+    async function query() {
+      const kw = document.getElementById('kw').value.trim();
+      if (!kw) { alert('请输入关键字'); return; }
+      const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}');
+      const res = await fetch(`/api/app/query?kw=${encodeURIComponent(kw)}&admin_role=${userInfo.admin_role || 'operator'}&user_orgid=${userInfo.orgid || ''}`);
+      const rows = await res.json();
+      const list = document.getElementById('list');
+      list.innerHTML = rows.length ? rows.map((r, idx) => `
+        <div class="card">
+          <img class="thumb" src="/uploads/${r.photo}" onerror="this.style.display='none'" onclick="showOrigin('${r.photo}')">
+          <div>
+            <div><strong>客户编号：</strong>${r.cust_code}</div>
+            <div><strong>姓名：</strong>${r.cust_name}</div>
+            <div><strong>表号：</strong>${r.meter_no}</div>
+            <div><strong>地址：</strong>${r.address}</div>
+            <div><strong>所属公司：</strong>${r.orgid ? getOrgShortName(r.orgid) : ''}</div>
+            <div><strong>最新读数：</strong>${r.reading}</div>
+            <div><strong>时间：</strong>${r.shot_time}</div>
+            <div><strong>备注：</strong>${r.note || '无'}</div>
+            <button class="more-btn" onclick="toggleMore(${idx})">▼ 更多选项</button>
+            <div class="more-details" id="more-${idx}">
+              <div class="detail-item"><label>表的品牌：</label>${r.meter_brand || '未填写'}</div>
+              <div class="detail-item"><label>表的型号：</label>${r.meter_style || '未填写'}</div>
+              <div class="detail-item"><label>生产日期：</label>${r.manufacture_date || '未填写'}</div>
+              <div class="detail-item"><label>表向方向：</label>${r.meter_direction || '未填写'}</div>
+              <div class="detail-item"><label>防盗卡1：</label>${r.defendcard_one || '未填写'}</div>
+              ${r.fdk_photo1 ? `<div class="detail-row"><img class="detail-img" src="/uploadFDK/${r.fdk_photo1}" onclick="showOriginFDK('${r.fdk_photo1}')"> <button onclick="showOriginFDK('${r.fdk_photo1}')">查看大图</button></div>` : ''}
+              <div class="detail-item"><label>防盗卡2：</label>${r.defendcard_two || '未填写'}</div>
+              ${r.fdk_photo2 ? `<div class="detail-row"><img class="detail-img" src="/uploadFDK/${r.fdk_photo2}" onclick="showOriginFDK('${r.fdk_photo2}')"> <button onclick="showOriginFDK('${r.fdk_photo2}')">查看大图</button></div>` : ''}
+              <div class="detail-item"><label>质检编号：</label>${r.quality_check_no || '未填写'}</div>
+              ${r.quality_check_photo ? `<div class="detail-row"><img class="detail-img" src="/uploadZJZP/${r.quality_check_photo}" onclick="showOriginZJZP('${r.quality_check_photo}')"> <button onclick="showOriginZJZP('${r.quality_check_photo}')">查看大图</button></div>` : ''}
+            </div>
+            <div style="margin-top:8px;display:flex;gap:8px">
+              <button onclick="openBaiduMap('${r.lat},${r.lng}')">百度导航</button>
+              <button onclick="openGaodeMap('${r.lat},${r.lng}')">高德导航</button>
+            </div>
+          </div>
+        </div>
+      `).join('') : '<p>无数据</p>';
+    }
+
+    function showOrigin(photo) {
+      if (!photo) return;
+      document.getElementById('originImg').src = '/uploads/' + photo;
+      document.getElementById('modal').style.display = 'flex';
+    }
+    function closeModal() {
+      document.getElementById('modal').style.display = 'none';
+    }
+    function toggleMore(idx) {
+      const el = document.getElementById('more-' + idx);
+      const btn = event.target;
+      if (el.classList.contains('show')) {
+        el.classList.remove('show');
+        btn.textContent = '▼ 更多选项';
+      } else {
+        el.classList.add('show');
+        btn.textContent = '▲ 收起选项';
+      }
+    }
+    function showOriginFDK(photo) {
+      if (!photo) return;
+      document.getElementById('originImg').src = '/uploadFDK/' + photo;
+      document.getElementById('modal').style.display = 'flex';
+    }
+    function showOriginZJZP(photo) {
+      if (!photo) return;
+      document.getElementById('originImg').src = '/uploadZJZP/' + photo;
+      document.getElementById('modal').style.display = 'flex';
+    }
+
+    // URL参数自动查询
+    window.onload = () => {
+      const p = new URLSearchParams(location.search);
+      if (p.get('kw')) { document.getElementById('kw').value = p.get('kw'); query(); }
+    };
+  </script>
+</body>
+</html>

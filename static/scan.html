@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>现场抄表</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="/css/base.css">
+  <style>
+    #preview{max-width:400px;width:100%;border-radius:var(--radius);margin-top:8px;cursor:pointer}
+    textarea{width:100%;padding:8px;margin:6px 0;border:1px solid #ccc;border-radius:var(--radius);font-size:16px;resize:vertical}
+    #modal{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.8);display:none;align-items:center;justify-content:center;z-index:9999}
+    #modal img{max-width:90%;max-height:90%;border-radius:8px}
+    #modal .close{position:absolute;top:10px;right:10px;color:#fff;font-size:24px;cursor:pointer}
+
+    /* ----- 轻提示 Toast ----- */
+    #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#323232;color:#fff;padding:10px 16px;border-radius:4px;font-size:14px;z-index:999999;display:none;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.2)}
+
+    /* ----- 全屏锁 ----- */
+    #lockLayer{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:99998}
+    #lockLayer span{color:#fff;font-size:18px}
+  </style>
+</head>
+<body>
+  <h2>现场抄表</h2>
+
+  <label for="meter_no">表号：</label>
+  <input id="meter_no" placeholder="表号" inputmode="decimal" title="请输入燃气表编号">
+  <label for="cust_code">用户编号：</label>
+  <input id="cust_code" placeholder="用户编号" inputmode="decimal" title="请输入用户编号">
+  <button id="btnFetchCust" onclick="fetchCust()" style="background:#007aff;margin:6px 0;" aria-label="获取客户信息">二选一填写获取信息</button>
+
+  <div id="info" class="hidden">
+    <!-- 表照片（类似防盗卡） -->
+    <label for="file">表照片（必填）：</label>
+    <input type="file" id="file" accept="image/*" capture="environment" onchange="showPreview()" title="请上传燃气表照片">
+    <button id="btnAI" onclick="aiScan()" style="background:#28a745;margin:6px 0;">AI识别（可选）</button>
+    <img id="preview" class="hidden" onclick="showOrigin()" alt="燃气表照片预览">
+
+    <!-- 原图弹窗 -->
+    <div id="modal" onclick="closeModal()">
+      <span class="close">&times;</span>
+      <img id="originImg" alt="原图预览">
+    </div>
+
+    <label for="address">地址：</label>
+    <input id="address" readonly placeholder="地址" title="客户地址">
+    <label for="base_reading">系统底数：</label>
+    <input id="base_reading" readonly placeholder="系统底数" title="系统底数">
+    <label for="reading">本次读数：</label>
+    <input id="reading"
+           type="number" step="0.01" placeholder="本次读数"
+           style="border:2px solid #ff3b30;background:#fff8f8;font-weight:bold"
+           oninput="this.style.borderColor=/^\d+(\.\d+)?$/.test(this.value)?'#28a745':'#ff3b30'"
+           title="请输入本次表读数">
+    <label for="lat">纬度：</label>
+    <input id="lat" readonly title="GPS纬度">
+    <label for="lng">经度：</label>
+    <input id="lng" readonly title="GPS经度">
+    <label for="operator">操作员：</label>
+    <input id="operator" readonly title="操作员姓名">
+    <label for="note">备注（可选）：</label>
+    <textarea id="note" maxlength="200" placeholder="备注（可选）" title="备注信息"></textarea>
+    
+    <!-- 新增字段：防盗卡 -->
+    <label for="defendcard_one">防盗卡1（必填）：</label>
+    <input id="defendcard_one" placeholder="防盗卡1" style="border:2px solid #007aff;" title="请输入防盗卡1编号">
+    <label for="fdk_photo1">防盗卡1照片（必填）：</label>
+    <input type="file" id="fdk_photo1" accept="image/*" capture="environment" title="请上传防盗卡1照片">
+
+    <label for="defendcard_two">防盗卡2（必填）：</label>
+    <input id="defendcard_two" placeholder="防盗卡2" style="border:2px solid #007aff;" title="请输入防盗卡2编号">
+    <label for="fdk_photo2">防盗卡2照片（必填）：</label>
+    <input type="file" id="fdk_photo2" accept="image/*" capture="environment" title="请上传防盗卡2照片">
+    
+    <!-- 新增字段：表具信息 -->
+    <label for="meter_brand">表品牌：</label>
+    <input id="meter_brand" placeholder="表品牌" style="border:2px solid #007aff;" title="燃气表品牌（可修改）">
+    <label for="meter_style">表型号：</label>
+    <input id="meter_style" placeholder="表型号" style="border:2px solid #007aff;" title="燃气表型号（可修改）">
+
+    <!-- 新增字段：生产日期（必填） -->
+    <label for="manufacture_date">生产日期（必填）：</label>
+    <input id="manufacture_date" type="month" placeholder="生产日期" style="border:2px solid #007aff;" title="请选择燃气表生产日期（精确到月）">
+    
+    <!-- 新增字段：表向方向（必填） -->
+    <label for="meter_direction">表向方向（必填）：</label>
+    <div style="display:flex;gap:8px;margin:6px 0;">
+      <button id="btnDirectionLeft" onclick="setDirection('左')" style="flex:1;background:#f5f5f5;color:#333;" aria-label="选择左方向">← 左</button>
+      <button id="btnDirectionRight" onclick="setDirection('右')" style="flex:1;background:#f5f5f5;color:#333;" aria-label="选择右方向">右 →</button>
+    </div>
+    <input id="meter_direction" readonly placeholder="表向方向" style="border:2px solid #007aff;" title="请选择燃气表方向（左或右）">
+
+    <!-- 新增字段：质检（可选） -->
+    <label for="quality_check_no">质检编号（可选）：</label>
+    <input id="quality_check_no" placeholder="质检编号" title="请输入质检编号（可选）">
+    <label for="quality_check_photo">质检照片（可选）：</label>
+    <input type="file" id="quality_check_photo" accept="image/*" capture="environment" title="请上传质检照片（可选）">
+    
+    <button id="btnSave" onclick="save()">确认保存</button>
+  </div>
+
+  <!-- 轻提示 -->
+  <div id="toast"></div>
+
+  <!-- 全屏锁 -->
+  <div id="lockLayer"><span>处理中，请稍候...</span></div>
+
+  <!-- 智能多重采样定位方案 -->
+  <script>
+  /* 1. 预热 5 秒（足够下完星历） */
+  navigator.geolocation.getCurrentPosition(()=>{},()=>{}, {enableHighAccuracy:true, timeout:5000, maximumAge:0});
+
+  /* 2. 智能多重采样定位（20秒内完成，精度15米） */
+  function getPreciseGeoSmart(sampleCount=10, minAcc=15, totalTimeout=20000){
+    return new Promise((resolve,reject)=>{
+      const samples = [];
+      const startTime = Date.now();
+
+      function collectSample(){
+        if (Date.now() - startTime > totalTimeout || samples.length >= sampleCount) {
+          if (samples.length === 0) {
+            reject(new Error('定位失败'));
+            return;
+          }
+
+          // 计算平均坐标（去除异常值，阈值为最小精度的1.67倍，即25米）
+          const validSamples = samples.filter(s => s.accuracy <= minAcc * 1.67);
+          const usedSamples = validSamples.length > 0 ? validSamples : samples;
+
+          const avgLat = usedSamples.reduce((sum, s) => sum + s.lat, 0) / usedSamples.length;
+          const avgLng = usedSamples.reduce((sum, s) => sum + s.lng, 0) / usedSamples.length;
+          const avgAcc = usedSamples.reduce((sum, s) => sum + s.accuracy, 0) / usedSamples.length;
+
+          resolve({lat: avgLat, lng: avgLng, accuracy: avgAcc});
+          return;
+        }
+
+        navigator.geolocation.getCurrentPosition(
+          p => {
+            samples.push({
+              lat: p.coords.latitude,
+              lng: p.coords.longitude,
+              accuracy: p.coords.accuracy
+            });
+            // 每2秒采集一次
+            setTimeout(collectSample, 2000);
+          },
+          e => {
+            // 继续采集，不因单次失败中断
+            setTimeout(collectSample, 2000);
+          },
+          {enableHighAccuracy:true, timeout:totalTimeout, maximumAge:0}
+        );
+      }
+
+      collectSample();
+    });
+  }
+
+  /* 3. 快速定位（3秒内完成，用于预热GPS） */
+  function getPreciseGeoQuick(sampleCount=3, minAcc=30, totalTimeout=3000){
+    return new Promise((resolve,reject)=>{
+      const samples = [];
+      const startTime = Date.now();
+
+      function collectSample(){
+        if (Date.now() - startTime > totalTimeout || samples.length >= sampleCount) {
+          if (samples.length === 0) {
+            reject(new Error('定位失败'));
+            return;
+          }
+
+          // 计算平均坐标（去除异常值，阈值为最小精度的1.5倍，即45米）
+          const validSamples = samples.filter(s => s.accuracy <= minAcc * 1.5);
+          const usedSamples = validSamples.length > 0 ? validSamples : samples;
+
+          const avgLat = usedSamples.reduce((sum, s) => sum + s.lat, 0) / usedSamples.length;
+          const avgLng = usedSamples.reduce((sum, s) => sum + s.lng, 0) / usedSamples.length;
+          const avgAcc = usedSamples.reduce((sum, s) => sum + s.accuracy, 0) / usedSamples.length;
+
+          resolve({lat: avgLat, lng: avgLng, accuracy: avgAcc});
+          return;
+        }
+
+        navigator.geolocation.getCurrentPosition(
+          p => {
+            samples.push({
+              lat: p.coords.latitude,
+              lng: p.coords.longitude,
+              accuracy: p.coords.accuracy
+            });
+            // 每1秒采集一次
+            setTimeout(collectSample, 1000);
+          },
+          e => {
+            // 继续采集，不因单次失败中断
+            setTimeout(collectSample, 1000);
+          },
+          {enableHighAccuracy:true, timeout:totalTimeout, maximumAge:0}
+        );
+      }
+
+      collectSample();
+    });
+  }
+  </script>
+
+  <script src="/js/map.js"></script>
+  <script src="/js/nav.js"></script>
+  <script>
+    buildNav('scan');
+    const opName = localStorage.getItem('opName') || '';
+    if (!opName) location.href = 'index.html';
+
+    let lat = '', lng = '';
+    let originFile = null;
+    let originName = '';
+
+    /* ===== 页面加载时GPS预热（8秒） ===== */
+    // 预热GPS，让设备下载星历数据，提高后续定位精度
+    setTimeout(() => {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          console.log('【GPS预热】成功，当前精度:', pos.coords.accuracy.toFixed(0), '米');
+        },
+        (err) => {
+          console.log('【GPS预热】失败:', err.message);
+        },
+        {enableHighAccuracy: true, timeout: 8000, maximumAge: 0}
+      );
+    }, 1000);
+
+    /* ===== 轻提示 ===== */
+    function toast(msg, duration=10000){
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      if (duration > 0) {
+        setTimeout(()=>t.style.display='none', duration);
+      }
+    }
+
+    /* ===== 全屏锁 ===== */
+    function lockScreen(){
+      document.getElementById('lockLayer').style.display='flex';
+    }
+    function unlockScreen(){
+      document.getElementById('lockLayer').style.display='none';
+    }
+
+    /* ===== AI识别 ===== */
+    async function aiScan() {
+      const file = document.getElementById('file').files[0];
+      if (!file) { alert('请先选择表照片'); return; }
+
+      lockScreen();
+      const btn = document.getElementById('btnAI');
+      const originalText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '识别中...';
+
+      const fd = new FormData();
+      fd.append('file', file, file.name);
+
+      try{
+        const r = await fetch('/api/app/scan', { method: 'POST', body: fd });
+        const j = await r.json();
+        if (j.status === 'ok') {
+          const scanMeterNo = j.scan_meter_no || '';
+          document.getElementById('meter_no').value = /^\d+$/.test(scanMeterNo) ? scanMeterNo : '';
+          document.getElementById('reading').value = j.reading || '';
+          toast('识别成功，已自动填充表号和读数');
+          // 识别后重新获取客户信息
+          fetchCust();
+        } else {
+          toast('识别失败：' + j.msg);
+        }
+      }catch(e){
+        toast('识别失败：网络异常');
+      }finally{
+        btn.disabled = false;
+        btn.textContent = originalText;
+        setTimeout(unlockScreen, 10000);
+      }
+    }
+
+    /* ===== 显示预览图 ===== */
+    async function showPreview() {
+      const file = document.getElementById('file').files[0];
+      if (!file) {
+        document.getElementById('preview').classList.add('hidden');
+        return;
+      }
+
+      // 第2次快速定位（3秒），继续预热GPS
+      try {
+        const g = await getPreciseGeoQuick(sampleCount=3, minAcc=25, totalTimeout=3000);
+        lat = g.lat.toFixed(6);
+        lng = g.lng.toFixed(6);
+        console.log('【第2次定位】完成，精度:', g.accuracy.toFixed(0), '米');
+      } catch (e) {
+        console.log('【第2次定位】失败:', e);
+      }
+
+      const img = new Image();
+      img.src = URL.createObjectURL(file);
+      img.onload = function() {
+        const canvas = document.createElement('canvas');
+        const maxW = 400;
+        const scale = Math.min(maxW / img.width, 1);
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(blob => {
+          document.getElementById('preview').src = URL.createObjectURL(blob);
+          document.getElementById('preview').classList.remove('hidden');
+        }, 'image/jpeg', 0.8);
+      };
+      originFile = file;
+    }
+
+    /* ===== 前端图片压缩 ===== */
+    function compressImage(file, maxWidth=1280, quality=0.80) {
+      return new Promise((resolve, reject) => {
+        if (!file) {
+          resolve(null);
+          return;
+        }
+
+        // 如果文件小于100KB，直接返回
+        if (file.size < 100 * 1024) {
+          resolve(file);
+          return;
+        }
+
+        const img = new Image();
+        img.src = URL.createObjectURL(file);
+        img.onload = function() {
+          // 计算压缩比例
+          let width = img.width;
+          let height = img.height;
+          
+          // 计算缩放比例：确保最大边不超过maxWidth
+          const ratio = Math.min(maxWidth / width, maxWidth / height);
+          
+          // 只有需要缩小时才缩放
+          if (ratio < 1) {
+            width = width * ratio;
+            height = height * ratio;
+          }
+
+          // 创建Canvas
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(width);
+          canvas.height = Math.round(height);
+          
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          // 压缩并返回Blob
+          canvas.toBlob(blob => {
+            if (blob) {
+              // 检查压缩效果：如果压缩后比原图大，使用原图
+              if (blob.size >= file.size) {
+                console.log(`压缩后变大，使用原图: 原图=${file.size/1024}KB, 压缩后=${blob.size/1024}KB`);
+                resolve(file);
+              } else {
+                console.log(`压缩成功: 原图=${file.size/1024}KB, 压缩后=${blob.size/1024}KB`);
+                // 创建新的File对象，保持原文件名
+                const compressedFile = new File([blob], file.name, {
+                  type: 'image/jpeg',
+                  lastModified: Date.now()
+                });
+                resolve(compressedFile);
+              }
+            } else {
+              resolve(file);  // 压缩失败，使用原图
+            }
+          }, 'image/jpeg', quality);
+        };
+
+        img.onerror = function() {
+          reject(new Error('图片加载失败'));
+        };
+      });
+    }
+
+    // 设置表向方向
+    async function setDirection(dir) {
+      document.getElementById('meter_direction').value = dir;
+      document.getElementById('btnDirectionLeft').style.background = dir === '左' ? '#007aff' : '#f5f5f5';
+      document.getElementById('btnDirectionLeft').style.color = dir === '左' ? '#fff' : '#333';
+      document.getElementById('btnDirectionRight').style.background = dir === '右' ? '#007aff' : '#f5f5f5';
+      document.getElementById('btnDirectionRight').style.color = dir === '右' ? '#fff' : '#333';
+
+      // 第3次快速定位（3秒），进一步预热GPS
+      try {
+        const g = await getPreciseGeoQuick(sampleCount=3, minAcc=20, totalTimeout=3000);
+        lat = g.lat.toFixed(6);
+        lng = g.lng.toFixed(6);
+        console.log('【第3次定位】完成，精度:', g.accuracy.toFixed(0), '米');
+      } catch (e) {
+        console.log('【第3次定位】失败:', e);
+      }
+
+      // 显示选择提示
+      toast(`已选择表向方向：${dir}`, 3000);
+    }
+
+    async function fetchCust() {
+      const mn = document.getElementById('meter_no').value.trim();
+      const cc = document.getElementById('cust_code').value.trim();
+      const kw = mn || cc;
+      if (!kw) {
+        alert('请输入表号或用户编号');
+        return;
+      }
+      // 第1次快速定位（3秒），预热GPS
+      try {
+        const g = await getPreciseGeoQuick();
+        lat = g.lat.toFixed(6);
+        lng = g.lng.toFixed(6);
+        console.log('【第1次定位】完成，精度:', g.accuracy.toFixed(0), '米');
+      } catch (e) {
+        console.log('【第1次定位】失败:', e);
+      }
+      // 获取客户信息
+      try{
+        console.log('开始获取客户信息，关键字:', kw);
+        const res = await fetch('/api/app/cust?kw=' + encodeURIComponent(kw));
+        console.log('API响应状态:', res.status, res.statusText);
+        const info = await res.json();
+        console.log('API返回数据:', info);
+        if (info.cust_code) {
+          document.getElementById('cust_code').value = info.cust_code;
+          document.getElementById('meter_no').value = info.meter_no;
+          document.getElementById('address').value = info.address;
+          document.getElementById('base_reading').value = info.base_reading;
+          document.getElementById('lat').value = lat;
+          document.getElementById('lng').value = lng;
+          document.getElementById('operator').value = opName;
+          // 显示新字段
+          document.getElementById('defendcard_one').value = info.defendcard_one || '';
+          document.getElementById('defendcard_two').value = info.defendcard_two || '';
+          document.getElementById('meter_brand').value = info.meter_brand || '';
+          document.getElementById('meter_style').value = info.meter_style || '';
+          document.getElementById('manufacture_date').value = info.manufacture_date || '';
+          document.getElementById('info').classList.remove('hidden');
+          toast('客户信息获取成功');
+        } else {
+          console.log('未找到客户信息，返回数据:', info);
+          toast('远程未找到客户');
+        }
+      }catch(e){
+        console.error('获取客户信息失败:', e);
+        toast('远程未找到客户');
+      }
+    }
+
+    async function checkDuplicate() {
+      const mn = document.getElementById('meter_no').value.trim();
+      const cc = document.getElementById('cust_code').value.trim();
+      const kw = mn || cc;
+      if (!kw) return true;
+      try{
+        const res = await fetch('/api/app/duplicate', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({meter_no: mn, cust_code: cc})
+        });
+        const data = await res.json();
+        if (data.duplicate) {
+          const r = data.last_record;
+          const msg = `该用户已抄表！
+上次时间：${r.shot_time}
+拍照人员：${r.operator}
+读数：${r.reading}
+是否覆盖录入？`;
+          if (!confirm(msg)) {
+            clearAll();
+            return false;
+          }
+        }
+      }catch{}
+      return true;
+    }
+
+    function clearAll() {
+      ['cust_code','meter_no','address','base_reading','reading','note'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      document.getElementById('preview').style.display = 'none';
+      document.getElementById('info').classList.add('hidden');
+    }
+
+    function showOrigin() {
+      if (!originFile) return;
+      const url = URL.createObjectURL(originFile);
+      document.getElementById('originImg').src = url;
+      document.getElementById('modal').style.display = 'flex';
+    }
+    function closeModal() {
+      document.getElementById('modal').style.display = 'none';
+    }
+
+    /* ===== 保存 ===== */
+    function btnSaveLoading(on){
+      const btn = document.getElementById('btnSave');
+      btn.disabled = on;
+      btn.textContent = on ? '保存中...' : '确认保存';
+    }
+
+    async function save() {
+      const reading = document.getElementById('reading').value;
+      if (reading === '' || isNaN(reading)) { alert('请输入正确读数'); return; }
+      if (!await checkDuplicate()) return;
+
+      // 验证必填字段
+      const file = document.getElementById('file').files[0];
+      const defendcard_one = document.getElementById('defendcard_one').value.trim();
+      const defendcard_two = document.getElementById('defendcard_two').value.trim();
+      const fdk_photo1 = document.getElementById('fdk_photo1').files[0];
+      const fdk_photo2 = document.getElementById('fdk_photo2').files[0];
+      const manufacture_date = document.getElementById('manufacture_date').value;
+      const meter_direction = document.getElementById('meter_direction').value;
+
+      if (!file) { alert('请上传表照片'); return; }
+      if (!defendcard_one) { alert('请输入防盗卡1'); return; }
+      if (!defendcard_two) { alert('请输入防盗卡2'); return; }
+      if (!fdk_photo1) { alert('请上传防盗卡1照片'); return; }
+      if (!fdk_photo2) { alert('请上传防盗卡2照片'); return; }
+      if (!manufacture_date) { alert('请选择生产日期'); return; }
+      if (!meter_direction) { alert('请选择表向方向'); return; }
+
+      // 智能多重采样定位（20秒）
+      btnSaveLoading(true);
+      const btn = document.getElementById('btnSave');
+      btn.textContent = '正在精确定位中（约20秒）...';
+
+      try {
+        const g = await getPreciseGeoSmart();
+        lat = g.lat.toFixed(6);
+        lng = g.lng.toFixed(6);
+
+        // 显示5秒误差提示
+        toast(`定位完成，精度约 ${g.accuracy.toFixed(0)} 米`, 5000);
+
+        // 等待5秒后继续保存
+        await new Promise(r => setTimeout(r, 5000));
+
+        // 继续保存流程
+        lockScreen();
+        btn.textContent = '压缩图片中...';
+
+        // 前端压缩所有图片
+        const [compressedFile, compressedFdk1, compressedFdk2, compressedQuality] = await Promise.all([
+          compressImage(file, 1280, 0.80),
+          compressImage(fdk_photo1, 1280, 0.80),
+          compressImage(fdk_photo2, 1280, 0.80),
+          compressImage(document.getElementById('quality_check_photo').files[0], 1280, 0.80)
+        ]);
+
+        btn.textContent = '上传中...';
+
+        const fd = new FormData();
+        const mn = document.getElementById('meter_no').value || uuid();
+        const fname = mn + '-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '.jpg';
+
+        // 上传压缩后的图片
+        fd.append('file', compressedFile, fname);
+        fd.append('cust_code', document.getElementById('cust_code').value);
+        fd.append('meter_no', document.getElementById('meter_no').value);
+        fd.append('reading', reading);
+        fd.append('lat', lat);
+        fd.append('lng', lng);
+        fd.append('operator', opName);
+        fd.append('note', document.getElementById('note').value);
+        // 添加新字段
+        fd.append('defendcard_one', defendcard_one);
+        fd.append('defendcard_two', defendcard_two);
+        fd.append('fdk_photo1', compressedFdk1);
+        fd.append('fdk_photo2', compressedFdk2);
+        fd.append('meter_brand', document.getElementById('meter_brand').value);
+        fd.append('meter_style', document.getElementById('meter_style').value);
+        fd.append('manufacture_date', manufacture_date);
+        fd.append('meter_direction', meter_direction);
+        fd.append('quality_check_no', document.getElementById('quality_check_no').value);
+        if (compressedQuality) {
+          fd.append('quality_check_photo', compressedQuality);
+        }
+
+        const res = await fetch('/api/app/save', { method: 'POST', body: fd });
+        const j = await res.json();
+        alert(j.msg === '保存成功' ? '已保存' : '失败：' + j.msg);
+        if (j.msg === '保存成功') {
+          // 隐藏定位误差提示
+          document.getElementById('toast').style.display = 'none';
+          location.href = 'today.html';
+        }
+      } catch(e) {
+        console.error('保存失败:', e);
+        alert('保存失败：' + (e.message || '网络异常'));
+      } finally {
+        btnSaveLoading(false);
+        setTimeout(unlockScreen, 10000);
+      }
+    }
+  </script>
+</body>
+</html>

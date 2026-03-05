@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>修改记录</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="/css/base.css">
+</head>
+<body>
+  <h2>修改记录</h2>
+
+  <div id="detailBox" class="card"></div>
+
+  <label>读数
+    <input id="reading" type="number" step="0.01">
+  </label>
+  <label>备注
+    <input id="note" maxlength="200">
+  </label>
+
+  <!-- 新增字段：防盗卡 -->
+  <label>防盗卡1
+    <input id="defendcard_one">
+  </label>
+  <label>防盗卡1照片
+    <input type="file" id="fdk_photo1" accept="image/*">
+  </label>
+  <label>防盗卡2
+    <input id="defendcard_two">
+  </label>
+  <label>防盗卡2照片
+    <input type="file" id="fdk_photo2" accept="image/*">
+  </label>
+
+  <!-- 新增字段：表具信息 -->
+  <label>表品牌
+    <input id="meter_brand" readonly>
+  </label>
+  <label>表型号
+    <input id="meter_style" readonly>
+  </label>
+
+  <!-- 新增字段：生产日期（必填） -->
+  <label>生产日期（必填）
+    <input id="manufacture_date" type="month">
+  </label>
+
+  <!-- 新增字段：表向方向（必填） -->
+  <label>表向方向（必填）
+    <div style="display:flex;gap:8px;">
+      <button id="btnDirectionLeft" onclick="setDirection('左')" style="flex:1;background:#f5f5f5;color:#333;">← 左</button>
+      <button id="btnDirectionRight" onclick="setDirection('右')" style="flex:1;background:#f5f5f5;color:#333;">右 →</button>
+    </div>
+    <input id="meter_direction" readonly>
+  </label>
+
+  <!-- 新增字段：质检（可选） -->
+  <label>质检编号（可选）
+    <input id="quality_check_no">
+  </label>
+  <label>质检照片（可选）
+    <input type="file" id="quality_check_photo" accept="image/*">
+  </label>
+
+  <div class="btn-row" style="display:flex;gap:8px;margin-top:20px">
+    <button class="cancel" onclick="location.href='today.html'" style="background:#999">取消</button>
+    <button class="save" onclick="saveRecord()" style="flex:1">保存</button>
+  </div>
+
+  <script src="/js/nav.js"></script>
+  <script>
+    buildNav('today');
+
+    // 设置表向方向
+    function setDirection(dir) {
+      document.getElementById('meter_direction').value = dir;
+      document.getElementById('btnDirectionLeft').style.background = dir === '左' ? '#007aff' : '#f5f5f5';
+      document.getElementById('btnDirectionLeft').style.color = dir === '左' ? '#fff' : '#333';
+      document.getElementById('btnDirectionRight').style.background = dir === '右' ? '#007aff' : '#f5f5f5';
+      document.getElementById('btnDirectionRight').style.color = dir === '右' ? '#fff' : '#333';
+    }
+
+    const id = new URLSearchParams(location.search).get('id');
+    if (!id) location.href = 'today.html';
+
+    (async () => {
+      const r = await fetch('/api/app/detail?id=' + id);
+      const d = await r.json();
+      document.getElementById('detailBox').innerHTML = `
+        <div>客户编号：${d.cust_code}</div>
+        <div>表号：${d.meter_no}</div>
+        <div>客户姓名：${d.cust_name}</div>
+        <div>地址：${d.address || ''}</div>
+        <div>原读数：${d.reading}</div>
+        <div>原备注：${d.note || ''}</div>
+      `;
+      document.getElementById('reading').value = d.reading;
+      document.getElementById('note').value = d.note || '';
+      // 显示新字段
+      document.getElementById('defendcard_one').value = d.defendcard_one || '';
+      document.getElementById('defendcard_two').value = d.defendcard_two || '';
+      document.getElementById('meter_brand').value = d.meter_brand || '';
+      document.getElementById('meter_style').value = d.meter_style || '';
+      document.getElementById('manufacture_date').value = d.manufacture_date || '';
+      if (d.meter_direction) setDirection(d.meter_direction);
+      document.getElementById('quality_check_no').value = d.quality_check_no || '';
+    })();
+
+    async function saveRecord() {
+      const reading = parseFloat(document.getElementById('reading').value);
+      const note = document.getElementById('note').value;
+
+      // 验证必填字段
+      const defendcard_one = document.getElementById('defendcard_one').value.trim();
+      const defendcard_two = document.getElementById('defendcard_two').value.trim();
+      const fdk_photo1 = document.getElementById('fdk_photo1').files[0];
+      const fdk_photo2 = document.getElementById('fdk_photo2').files[0];
+      const manufacture_date = document.getElementById('manufacture_date').value;
+      const meter_direction = document.getElementById('meter_direction').value;
+
+      if (isNaN(reading)) { alert('读数必须是数字'); return; }
+      if (!defendcard_one) { alert('请输入防盗卡1'); return; }
+      if (!defendcard_two) { alert('请输入防盗卡2'); return; }
+      if (!fdk_photo1) { alert('请上传防盗卡1照片'); return; }
+      if (!fdk_photo2) { alert('请上传防盗卡2照片'); return; }
+      if (!manufacture_date) { alert('请选择生产日期'); return; }
+      if (!meter_direction) { alert('请选择表向方向'); return; }
+
+      if (!confirm(`确认保存？\n读数：${reading}\n备注：${note}`)) return;
+
+      // 使用FormData发送数据（支持文件上传）
+      const fd = new FormData();
+      fd.append('id', id);
+      fd.append('reading', reading);
+      fd.append('note', note);
+      fd.append('defendcard_one', defendcard_one);
+      fd.append('defendcard_two', defendcard_two);
+      fd.append('fdk_photo1', fdk_photo1);
+      fd.append('fdk_photo2', fdk_photo2);
+      fd.append('meter_brand', document.getElementById('meter_brand').value);
+      fd.append('meter_style', document.getElementById('meter_style').value);
+      fd.append('manufacture_date', manufacture_date);
+      fd.append('meter_direction', meter_direction);
+      fd.append('quality_check_no', document.getElementById('quality_check_no').value);
+      const quality_check_photo = document.getElementById('quality_check_photo').files[0];
+      if (quality_check_photo) {
+        fd.append('quality_check_photo', quality_check_photo);
+      }
+
+      const res = await fetch('/api/app/update', {
+        method: 'POST',
+        body: fd
+      });
+      const j = await res.json();
+      if (j.msg === 'success') { alert('修改成功'); location.href = 'today.html'; }
+      else alert('保存失败：' + j.msg);
+    }
+  </script>
+</body>
+</html>

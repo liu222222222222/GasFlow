@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>燃气智能抄表系统 - 更新日志</title>
+  <link rel="stylesheet" href="/css/base.css">
+  <style>
+    body {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    .header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 40px 20px;
+      border-radius: 12px;
+      margin-bottom: 30px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+    }
+    .header h1 {
+      margin: 0 0 10px 0;
+      font-size: 2.5em;
+    }
+    .header p {
+      margin: 0;
+      opacity: 0.9;
+      font-size: 1.1em;
+    }
+    .version-info {
+      display: flex;
+      gap: 20px;
+      margin-top: 20px;
+    }
+    .version-badge {
+      background: rgba(255,255,255,0.2);
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 0.9em;
+    }
+    .container {
+      background: white;
+      border-radius: 12px;
+      padding: 30px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+    }
+    .section {
+      margin-bottom: 40px;
+    }
+    .section-title {
+      font-size: 1.8em;
+      color: #333;
+      border-bottom: 3px solid #667eea;
+      padding-bottom: 10px;
+      margin-bottom: 20px;
+    }
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+      margin-bottom: 30px;
+    }
+    .feature-card {
+      background: #f9fafb;
+      border-left: 4px solid #667eea;
+      padding: 20px;
+      border-radius: 8px;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .feature-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 6px 15px rgba(0,0,0,0.1);
+    }
+    .feature-card h3 {
+      margin: 0 0 10px 0;
+      color: #667eea;
+      font-size: 1.2em;
+    }
+    .feature-card p {
+      margin: 0;
+      color: #666;
+      line-height: 1.6;
+    }
+    .version-item {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 25px;
+      margin-bottom: 25px;
+      transition: all 0.3s;
+    }
+    .version-item:hover {
+      border-color: #667eea;
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+    }
+    .version-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+    }
+    .version-number {
+      font-size: 1.5em;
+      font-weight: bold;
+      color: #667eea;
+    }
+    .version-date {
+      color: #999;
+      font-size: 0.9em;
+    }
+    .feature-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .feature-list li {
+      padding: 10px 0 10px 25px;
+      position: relative;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .feature-list li:last-child {
+      border-bottom: none;
+    }
+    .feature-list li:before {
+      content: "✓";
+      position: absolute;
+      left: 0;
+      color: #10b981;
+      font-weight: bold;
+      font-size: 1.2em;
+    }
+    .comparison-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 20px 0;
+    }
+    .comparison-table th,
+    .comparison-table td {
+      padding: 12px 15px;
+      text-align: left;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    .comparison-table th {
+      background: #f9fafb;
+      font-weight: bold;
+      color: #333;
+    }
+    .comparison-table tr:hover {
+      background: #f9fafb;
+    }
+    .new-tag {
+      background: #10b981;
+      color: white;
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 0.8em;
+      font-weight: bold;
+      margin-left: 8px;
+    }
+    .improved-tag {
+      background: #3b82f6;
+      color: white;
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 0.8em;
+      font-weight: bold;
+      margin-left: 8px;
+    }
+    .back-btn {
+      display: inline-block;
+      padding: 10px 20px;
+      background: #667eea;
+      color: white;
+      text-decoration: none;
+      border-radius: 6px;
+      margin-bottom: 20px;
+      transition: background 0.3s;
+    }
+    .back-btn:hover {
+      background: #5568d3;
+    }
+    .highlight {
+      background: #fef3c7;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    @media (max-width: 768px) {
+      .header h1 {
+        font-size: 1.8em;
+      }
+      .feature-grid {
+        grid-template-columns: 1fr;
+      }
+      .version-header {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .version-date {
+        margin-top: 5px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="index.html" class="back-btn">← 返回登录</a>
+
+  <div class="header">
+    <h1>燃气智能抄表系统 v3.0</h1>
+    <p>AI驱动的智能抄表解决方案，提升效率，降低成本</p>
+    <div class="version-info">
+      <div class="version-badge">当前版本：v3.0</div>
+      <div class="version-badge">开源项目</div>
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- 软件简介 -->
+    <div class="section">
+      <h2 class="section-title">📖 软件简介</h2>
+      <div class="feature-grid">
+        <div class="feature-card">
+          <h3>🎯 核心定位</h3>
+          <p>燃气智能抄表系统是一款基于AI深度学习的燃气表智能抄表解决方案，旨在通过自动化技术提升抄表效率，降低人工成本，实现燃气抄表的数字化和智能化。</p>
+        </div>
+        <div class="feature-card">
+          <h3>🤖 AI识别</h3>
+          <p>采用YOLOv8深度学习模型，自动识别燃气表读数和条形码，识别准确率高，减少人工录入错误。</p>
+        </div>
+        <div class="feature-card">
+          <h3>📍 GPS定位</h3>
+          <p>集成GPS定位功能，自动记录抄表位置，支持7步定位优化流程，确保定位精准度。</p>
+        </div>
+        <div class="feature-card">
+          <h3>📊 数据管理</h3>
+          <p>支持多组织机构管理，数据隔离，权限控制，数据看板统计，全面助力企业数字化转型。</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- v3.0 新功能 -->
+    <div class="section">
+      <h2 class="section-title">🚀 v3.0 新功能（2026-03-01）</h2>
+      <div class="version-item">
+        <div class="version-header">
+          <div class="version-number">v3.0.0 <span class="new-tag">重大更新</span></div>
+        </div>
+        <ul class="feature-list">
+          <li><strong>组织机构多租户管理</strong>：支持多公司多级组织架构，实现数据隔离和权限控制，支持数据共享规则配置</li>
+          <li><strong>三级权限体系</strong>：集团超级管理员（master）、分公司管理员（admin）、普通操作员（operator）三级权限体系</li>
+          <li><strong>防盗卡录入功能</strong>：新增防盗卡1、防盗卡2字段及照片上传，支持防盗卡号修改和标红提示</li>
+          <li><strong>表具信息管理</strong>：新增表品牌、表型号字段，自动从远程API获取</li>
+          <li><strong>表具生产日期</strong>：新增生产日期字段（格式：YYYYMM），必填项验证</li>
+          <li><strong>表向方向录入</strong>：新增表向方向字段（左/右），必填项验证，支持左右选择</li>
+          <li><strong>质检功能</strong>：新增质检编号和质检照片字段，支持质检照片上传，非必填</li>
+<li><strong>数据看板</strong>：新增数据看板页面，支持日/周/月/年多维度统计，年度趋势图，操作员排行榜</li>
+          <li><strong>备份管理</strong>：新增备份提醒机制，支持数据库和图片备份，记录备份历史</li>
+          <li><strong>性能优化</strong>：数据库索引优化，查询性能提升，前端缓存机制</li>
+          <li><strong>文件存储优化</strong>：新增uploadFDK（防盗卡）、uploadZJZP（质检照片）文件夹，文件命名规范化</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- v2.3 历史版本 -->
+    <div class="section">
+      <h2 class="section-title">📜 历史版本</h2>
+      
+      <div class="version-item">
+        <div class="version-header">
+          <div class="version-number">v2.3.0</div>
+        </div>
+        <ul class="feature-list">
+          <li><strong>操作界面优化</strong>：在软件操作人员界面中添加折叠选项，优化界面布局，使操作人员的相关信息更易于查看和管理</li>
+        </ul>
+      </div>
+
+      <div class="version-item">
+        <div class="version-header">
+          <div class="version-number">v2.2.0</div>
+        </div>
+        <ul class="feature-list">
+          <li><strong>输入框提示优化</strong>：针对特殊需求输入框，增加了显眼的提示标识和说明文字，引导用户正确输入信息</li>
+        </ul>
+      </div>
+
+      <div class="version-item">
+        <div class="version-header">
+          <div class="version-number">v2.1.0</div>
+        </div>
+        <ul class="feature-list">
+          <li><strong>管理员界面升级</strong>：实现管理员界面数据统计功能的全面优化与完善，提供基于软件操作人员工作量的详细数据统计和可视化图表展示</li>
+        </ul>
+      </div>
+
+      <div class="version-item">
+        <div class="version-header">
+          <div class="version-number">v2.0.0</div>
+        </div>
+        <ul class="feature-list">
+          <li><strong>定位流程完善</strong>：在定位流程中加入遮罩功能和工作流处理方式，有效避免因操作人员多次点击导致数据传输不完整的问题</li>
+        </ul>
+      </div>
+
+      <div class="version-item">
+        <div class="version-header">
+          <div class="version-number">v1.9.0</div>
+        </div>
+        <ul class="feature-list">
+          <li><strong>定位精准度提升</strong>：从登录环节开始优化定位方式，加入搜星"暖机"功能，从过去的3步优化为7步，全面优化手机端设备定位流程</li>
+        </ul>
+      </div>
+
+      <div class="version-item">
+        <div class="version-header">
+          <div class="version-number">v1.8.0</div>
+        </div>
+        <ul class="feature-list">
+          <li><strong>表号输入修正</strong>：针对表号输入中可能出现的特殊符号问题，修正了表具图片存储命名方式，图片文件名非数字用"X"代替</li>
+        </ul>
+      </div>
+
+      <div class="version-item">
+        <div class="version-header">
+          <div class="version-number">v1.7.0</div>
+        </div>
+        <ul class="feature-list">
+          <li><strong>登录验证码功能</strong>：新增登录验证码功能，提升系统安全性，用户在登录时需输入验证码进行身份验证</li>
+        </ul>
+      </div>
+
+      <div class="version-item">
+        <div class="version-header">
+          <div class="version-number">v1.6.0</div>
+        </div>
+        <ul class="feature-list">
+          <li><strong>农村功能测试</strong>：深入农村地区进行软件功能实地测试，优化界面选项，使其更贴合农村用户的使用场景</li>
+        </ul>
+      </div>
+
+      <div class="version-item">
+        <div class="version-header">
+          <div class="version-number">v1.5.0</div>
+        </div>
+        <ul class="feature-list">
+          <li><strong>后台数据库升级</strong>：在后台数据库中加入表组织代码字段，实现在数据导出时能够快速分辨不同公司的数据</li>
+        </ul>
+      </div>
+
+      <div class="version-item">
+        <div class="version-header">
+          <div class="version-number">v1.4.0</div>
+        </div>
+        <ul class="feature-list">
+          <li><strong>定位流程优化</strong>：优化定位方式，将其细化为进入系统定位、拍照定位、储存定位三个步骤，后台自动运行</li>
+        </ul>
+      </div>
+
+      <div class="version-item">
+        <div class="version-header">
+          <div class="version-number">v1.3.0</div>
+        </div>
+        <ul class="feature-list">
+          <li><strong>小范围实地测试</strong>：开展小范围实地测试，收集用户反馈，优化UI显示，调整界面布局与视觉效果</li>
+        </ul>
+      </div>
+
+      <div class="version-item">
+        <div class="version-header">
+          <div class="version-number">v1.2.0</div>
+        </div>
+        <ul class="feature-list">
+          <li><strong>客户系统对接</strong>：成功接入信息部客户系统API，实现软件与客户系统的实时数据交互</li>
+        </ul>
+      </div>
+
+      <div class="version-item">
+        <div class="version-header">
+          <div class="version-number">v1.1.0</div>
+        </div>
+        <ul class="feature-list">
+          <li><strong>重复录入检测</strong>：引入用户重复录入检测机制，当用户尝试重复录入时，系统自动检测并弹窗提示</li>
+        </ul>
+      </div>
+
+      <div class="version-item">
+        <div class="version-header">
+          <div class="version-number">v1.0.0</div>
+        </div>
+        <ul class="feature-list">
+          <li><strong>功能实现</strong>：完成软件基本功能的设计，实现核心业务流程，为后续迭代优化奠定基础</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- 版本对比 -->
+    <div class="section">
+      <h2 class="section-title">📊 v2.3 vs v3.0 功能对比</h2>
+      <table class="comparison-table">
+        <thead>
+          <tr>
+            <th width="30%">功能模块</th>
+            <th width="35%">v2.3版本</th>
+            <th width="35%">v3.0版本</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>组织机构管理</strong></td>
+            <td>单组织架构</td>
+            <td>多组织多租户架构，支持数据共享 <span class="new-tag">新增</span></td>
+          </tr>
+          <tr>
+            <td><strong>权限体系</strong></td>
+            <td>管理员/操作员两级</td>
+            <td>集团超级管理员/分公司管理员/操作员三级 <span class="improved-tag">优化</span></td>
+          </tr>
+          <tr>
+            <td><strong>数据隔离</strong></td>
+            <td>无数据隔离</td>
+            <td>基于组织机构的数据隔离和权限控制 <span class="new-tag">新增</span></td>
+          </tr>
+          <tr>
+            <td><strong>防盗卡管理</strong></td>
+            <td>无防盗卡功能</td>
+            <td>防盗卡1、2录入及照片上传 <span class="new-tag">新增</span></td>
+          </tr>
+          <tr>
+            <td><strong>表具信息</strong></td>
+            <td>基础表号信息</td>
+            <td>表品牌、表型号、生产日期、表向方向 <span class="new-tag">新增</span></td>
+          </tr>
+          <tr>
+            <td><strong>质检功能</strong></td>
+            <td>无质检功能</td>
+            <td>质检编号和质检照片 <span class="new-tag">新增</span></td>
+          </tr>
+          <tr>
+            <td><strong>数据看板</strong></td>
+            <td>基础统计</td>
+            <td>多维度统计、年度趋势图、操作员排行榜 <span class="improved-tag">优化</span></td>
+          </tr>
+          
+          <tr>
+            <td><strong>数据库字段</strong></td>
+            <td>14个基础字段</td>
+            <td>25个字段（新增11个） <span class="improved-tag">优化</span></td>
+          </tr>
+          <tr>
+            <td><strong>文件存储</strong></td>
+            <td>基础图片存储</td>
+            <td>优化的文件命名规范和多类型图片存储 <span class="improved-tag">优化</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 技术架构 -->
+    <div class="section">
+      <h2 class="section-title">🔧 技术架构</h2>
+      <div class="feature-grid">
+        <div class="feature-card">
+          <h3>后端技术</h3>
+          <p>Python 3.9 + Flask<br>SQLite数据库<br>YOLOv8 AI识别<br>OpenCV图像处理</p>
+        </div>
+        <div class="feature-card">
+          <h3>前端技术</h3>
+          <p>HTML5 + CSS3<br>Vanilla JavaScript<br>Bootstrap 5<br>ECharts图表库</p>
+        </div>
+        <div class="feature-card">
+          <h3>AI识别</h3>
+          <p>YOLOv8深度学习模型<br>5位数字滚轮识别<br>条形码/二维码扫描<br>批量处理支持</p>
+        </div>
+        <div class="feature-card">
+          <h3>定位技术</h3>
+          <p>GPS定位<br>7步定位优化流程<br>搜星"暖机"功能<br>定位精准度提升</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 系统特性 -->
+    <div class="section">
+      <h2 class="section-title">✨ 系统特性</h2>
+      <div class="feature-grid">
+        <div class="feature-card">
+          <h3>🔒 安全性</h3>
+          <p>登录验证码、密码加密、SQL注入防护、XSS防护、HTTPS支持</p>
+        </div>
+        <div class="feature-card">
+          <h3>📱 移动端优化</h3>
+          <p>响应式设计、触屏优化、离线缓存、压缩图片上传</p>
+        </div>
+        <div class="feature-card">
+          <h3>⚡ 性能优化</h3>
+          <p>数据库索引优化、前端缓存机制、异步处理、压缩算法</p>
+        </div>
+        <div class="feature-card">
+          <h3>🔄 数据同步</h3>
+          <p>远程API对接、实时数据同步、客户信息自动获取</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 组织机构 -->
+    <div class="section">
+      <h2 class="section-title">🏢 组织架构</h2>
+      <p style="color: #666; line-height: 1.8;">
+        系统支持多级组织架构管理，包括总公司和分公司两级结构。系统采用基于组织机构的数据隔离机制，不同组织的数据相互独立，同时支持数据共享规则配置，确保数据安全和权限控制。
+      </p>
+    </div>
+
+    <!-- 页脚 -->
+    <div style="text-align: center; margin-top: 40px; padding: 20px; border-top: 1px solid #e5e7eb; color: #666;">
+      <p>© 2026 燃气智能抄表系统 开源项目</p>
+      <p>燃气智能抄表系统 v3.0 | 最后更新：2026-03-01</p>
+      <p style="font-size: 0.9em; opacity: 0.7;">design by liuyang</p>
+    </div>
+  </div>
+</body>
+</html>
