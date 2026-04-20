@@ -1,6 +1,6 @@
-# 燃气智能抄表系统
+# GasFlow - 燃气表外勤助手
 
-> 基于 AI 深度学习的燃气表智能抄表解决方案，通过自动化技术提升抄表效率，降低人工成本，实现燃气抄表的数字化和智能化。
+> 传统行业外勤人员的AI智能抄表工具——自动识别读数、GPS定位、效率提升70%
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Python](https://img.shields.io/badge/python-3.9+-green.svg)
